@@ -1,0 +1,30 @@
+diff --git a/tools/delegate_tool_tasks.py b/tools/delegate_tool_tasks.py
+index f57ef569dc..bb8c081c2c 100644
+--- a/tools/delegate_tool_tasks.py
++++ b/tools/delegate_tool_tasks.py
+@@ -96,9 +96,24 @@ def _normalize_task_list(
+         )
+ 
+     for i, task in enumerate(task_list):
++        # LOCAL PATCH (delegate-goal-tolerance): small local models often omit `goal`. Accept a bare string item,
++        # alias keys, or derive the goal from `context` rather than failing. Re-apply after `hermes update` from
++        # ~/.hermes/patches/delegate-goal-tolerance.patch.
++        if isinstance(task, str) and task.strip():
++            task = task_list[i] = {"goal": task.strip()}
++        if isinstance(task, dict) and not str(task.get("goal") or "").strip():
++            for _alias in ("task", "prompt", "description", "objective", "instruction", "title"):
++                if str(task.get(_alias) or "").strip():
++                    task["goal"] = str(task.pop(_alias)).strip()
++                    break
++            else:
++                _ctx = str(task.get("context") or "").strip()
++                if _ctx:
++                    _first = next((ln.strip() for ln in _ctx.splitlines() if ln.strip()), _ctx)
++                    task["goal"] = _first[:200]
+         if not isinstance(task, dict):
+             return None, f"Task {i} must be an object, got {type(task).__name__}."
+-        if not task.get("goal", "").strip():
++        if not str(task.get("goal") or "").strip():
+             return None, f"Task {i} is missing a 'goal'."
+     # The single-goal form is exempt from the batch gate (short goals are valid there).
+     batch_error = _validate_batch_tasks(task_list) if isinstance(tasks, list) else None

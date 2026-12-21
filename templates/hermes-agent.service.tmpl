@@ -1,0 +1,44 @@
+[Unit]
+Description=Hermes Agent caged power-user profile @PROFILE_NAME@ (user @CAGE_USER@, isolated, @API_HOST@:@API_PORT@)
+After=network-online.target llama-server.service
+Wants=network-online.target llama-server.service
+
+[Service]
+Type=simple
+User=@CAGE_USER@
+Group=@CAGE_GROUP@
+WorkingDirectory=@WORKSPACE@
+Environment=HOME=@CAGE_HOME@
+Environment=PATH=@CAGE_HOME@/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=@CAGE_HOME@/.local/bin/hermes -p @PROFILE_NAME@ gateway run
+Restart=on-failure
+RestartSec=10
+
+# --- Blast-radius guardrails ---
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=tmpfs
+# BindPaths brings the cage home back into the namespace: ProtectHome=tmpfs mounts an empty
+# read-only tmpfs over /home, and ReadWritePaths= cannot create the hidden mount point
+# (226/NAMESPACE 'Failed to set up mount namespacing: ... No such file or directory').
+BindPaths=@CAGE_HOME@
+ReadWritePaths=@CAGE_HOME@
+@READONLY_LINES@
+@INACCESSIBLE_LINES@
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+DevicePolicy=closed
+
+# --- Resource caps (cgroup v2) ---
+MemoryHigh=@MEMORY_HIGH@
+MemoryMax=@MEMORY_MAX@
+CPUQuota=@CPU_QUOTA@
+TasksMax=@TASKS_MAX@
+# MemoryDenyWriteExecute intentionally NOT set (breaks JIT runtimes)
+
+[Install]
+WantedBy=multi-user.target

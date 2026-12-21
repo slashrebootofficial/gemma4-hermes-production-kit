@@ -1,0 +1,12 @@
+# Local configuration (may contain optional web API keys)
+kit.env
+
+# Backups written by the install scripts
+*.bak
+*.bak.*
+backups/
+
+# Editor and OS noise
+*.swp
+*~
+.DS_Store

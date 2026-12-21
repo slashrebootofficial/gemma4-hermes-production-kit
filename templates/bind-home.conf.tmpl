@@ -1,0 +1,7 @@
+# bind-home.conf.tmpl — optional drop-in for @SERVICE_NAME@.service
+# Install as /etc/systemd/system/@SERVICE_NAME@.service.d/bind-home.conf
+# Use only if the main unit lacks BindPaths= (older units that set ReadWritePaths=@CAGE_HOME@
+# alone fail with 226/NAMESPACE because ProtectHome=tmpfs hides /home).
+# The kit's generated unit already contains BindPaths=, so this drop-in is not needed there.
+[Service]
+BindPaths=@CAGE_HOME@
