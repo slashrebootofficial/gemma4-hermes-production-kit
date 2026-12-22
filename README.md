@@ -35,7 +35,7 @@ This configuration is **built and tested on Athena-Class Model C**, a fine-tuned
 | Layer | Out of the box | This kit |
 |---|---|---|
 | **Model** | Gemma 4 31B-it | **Athena-Class Model C** (Gemma 4 31B fine-tune), Q8_0 GGUF |
-| **Serving** | `llama-server` with the template embedded in the GGUF and default samplers | `llama.cpp` `v1.2.0-dev` **`b13559`** (`6a72ead81`), `--chat-template-file gemma4_fixed.jinja`, `--repeat-penalty 1.0`, `--min-p 0`, `-ngl 999`, `-c 262144`, q8_0 KV cache, `-np 1` |
+| **Serving** | `llama-server` with the template embedded in the GGUF and default samplers | `llama.cpp` `v1.2.0-dev` **`b13559`** (`6a72ead81`), `--chat-template-file gemma4_fixed.jinja`, `--temp 1.0`, `--top-p 0.95`, `--top-k 64`, `--repeat-penalty 1.0`, `--min-p 0`, `-ngl 999`, `-c 262144`, q8_0 KV cache, `-np 1` |
 | **Harness** | Hermes Agent with default tools and sessions keyed per request | Hermes Agent **`v1.0.8`** (`a6a705983d77`), pinned; clients send **`X-Hermes-Session-Id`** so every turn of a conversation stays in one session |
 | **Tools** | Default toolsets, including skills | `platform_toolsets.api_server`: `terminal file web vision memory todo session_search code_execution`; curated `tools.tool_search.defer` plus `delegate_task` and the browser tools; `himalaya` email skill disabled |
 | **Web** | Keyless ring by default | Keyless-first, with a live-URL verification rule; optional `TAVILY_API_KEY` / `BRAVE_SEARCH_API_KEY` knob for fresher, deterministic search |
@@ -49,7 +49,7 @@ The Gemma 4 GGUF ships an embedded chat template (published 2026-07-09). In mult
 Reference `llama-server` command (single line; adjust GPU split and paths to your hardware):
 
 ```bash
-llama-server -m <model>.gguf --mmproj <mmproj>.gguf -a gemma --host 127.0.0.1 --port 8080 -c 262144 -ngl 999 -fa on --cache-type-k q8_0 --cache-type-v q8_0 -np 1 --jinja --min-p 0 --repeat-penalty 1.0 --chat-template-file /path/to/templates/gemma4_fixed.jinja
+llama-server -m <model>.gguf --mmproj <mmproj>.gguf -a gemma --host 127.0.0.1 --port 8080 -c 262144 -ngl 999 -fa on --cache-type-k q8_0 --cache-type-v q8_0 -np 1 --jinja --temp 1.0 --top-p 0.95 --top-k 64 --min-p 0 --repeat-penalty 1.0 --chat-template-file /path/to/templates/gemma4_fixed.jinja
 ```
 
 The kit scripts configure Hermes and the cage only; they never change `llama-server`. Set the llama.cpp version and template yourself.

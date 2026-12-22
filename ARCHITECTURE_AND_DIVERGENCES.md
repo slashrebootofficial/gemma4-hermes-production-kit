@@ -140,7 +140,7 @@ Pin these versions in any release notes. The overnight opt2 round ran llama.cpp 
 
 | Component | Tested version | Required settings |
 |---|---|---|
-| llama.cpp | `v1.2.0-dev` **`b13559` (`6a72ead81`)**, built with CUDA 12.8 | `--chat-template-file gemma4_fixed.jinja`, `--repeat-penalty 1.0`, `--min-p 0`, `-ngl 999`, single-line `ExecStart` |
+| llama.cpp | `v1.2.0-dev` **`b13559` (`6a72ead81`)**, built with CUDA 12.8 | `--chat-template-file gemma4_fixed.jinja`, `--temp 1.0`, `--top-p 0.95`, `--top-k 64`, `--repeat-penalty 1.0`, `--min-p 0`, `-ngl 999`, single-line `ExecStart` |
 | Chat template | `templates/gemma4_fixed.jinja`, SHA-256 `920c1b5f035ef85cd73ce8c5e9824ce95302085f2df628637d824bc4d02fa54c` | Passed with `--chat-template-file`; overrides the GGUF's embedded template |
 | Hermes Agent | **`v1.0.8` (`a6a705983d77`)** | Pinned by `HERMES_COMMIT` |
 | Web search | keyless ring (default) | Optional `TAVILY_API_KEY` / `BRAVE_SEARCH_API_KEY` in the profile `.env`, set via `WEB_TAVILY_API_KEY` / `WEB_BRAVE_API_KEY` in `kit.env`, for fresher, deterministic results (not enabled during testing) |
@@ -150,7 +150,7 @@ Pin these versions in any release notes. The overnight opt2 round ran llama.cpp 
 **Reference `llama-server` command (single line):**
 
 ```
-llama-server -m <model>.gguf --mmproj <mmproj>.gguf -a gemma --host 127.0.0.1 --port 8080 -c 262144 -ngl 999 -fa on --cache-type-k q8_0 --cache-type-v q8_0 -np 1 --jinja --min-p 0 --repeat-penalty 1.0 --chat-template-file /path/to/templates/gemma4_fixed.jinja
+llama-server -m <model>.gguf --mmproj <mmproj>.gguf -a gemma --host 127.0.0.1 --port 8080 -c 262144 -ngl 999 -fa on --cache-type-k q8_0 --cache-type-v q8_0 -np 1 --jinja --temp 1.0 --top-p 0.95 --top-k 64 --min-p 0 --repeat-penalty 1.0 --chat-template-file /path/to/templates/gemma4_fixed.jinja
 ```
 
 (The reference host also sets GPU tensor split, batch sizes, threads, metrics and cache options for its own hardware; those are not portability requirements.)
