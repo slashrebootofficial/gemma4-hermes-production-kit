@@ -1,0 +1,27 @@
+# knowledge-rag.service.tmpl — optional offline-knowledge supplement (docs/OFFLINE_KNOWLEDGE.md)
+# Install as /etc/systemd/system/knowledge-rag.service
+# Replace @OPERATOR_USER@ with the operator account that owns /srv/knowledge
+# (the same account you set as OPERATOR_USER in kit.env).
+[Unit]
+Description=knowledge-rag local RAG MCP server (loopback 127.0.0.1:8179, indexes /srv/knowledge/docs)
+After=network.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=@OPERATOR_USER@
+Group=@OPERATOR_USER@
+WorkingDirectory=/srv/knowledge/rag
+Environment=KNOWLEDGE_RAG_DIR=/srv/knowledge/rag
+Environment=HOME=/home/@OPERATOR_USER@
+# Models must already be cached (see "Pre-warm the models" in docs/OFFLINE_KNOWLEDGE.md).
+Environment=HF_HUB_OFFLINE=1
+ExecStart=/srv/knowledge/venvs/rag/bin/python /srv/knowledge/venvs/rag/bin/knowledge-rag --transport streamable-http
+Restart=on-failure
+RestartSec=10
+Nice=5
+CPUQuota=400%
+MemoryMax=6G
+
+[Install]
+WantedBy=multi-user.target

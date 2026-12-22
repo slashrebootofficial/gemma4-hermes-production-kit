@@ -164,6 +164,10 @@ All 9 re-test runs kept their turns in one Hermes session each, with no conversa
 
 See [`docs/SCORECARD.md`](docs/SCORECARD.md) for per-scenario findings and [`ARCHITECTURE_AND_DIVERGENCES.md`](ARCHITECTURE_AND_DIVERGENCES.md) for guardrails, upstream alignment and intentional divergences.
 
+## Optional supplement: offline knowledge libraries
+
+**Not part of the 3-step install.** [`docs/OFFLINE_KNOWLEDGE.md`](docs/OFFLINE_KNOWLEDGE.md) describes how to add an offline reference library (Wikipedia, Stack Exchange and DevDocs Kiwix `.zim` archives via `zimi-mcp`) and a grow-as-you-go local document library (`knowledge-rag`, CPU only). Both need no API keys and no GPU VRAM, are exposed to the agent as read-only MCP tools, and are mounted read-only inside the cage with a small systemd drop-in (`templates/srv-knowledge.conf.tmpl`).
+
 ---
 
 ## Files
@@ -179,6 +183,9 @@ See [`docs/SCORECARD.md`](docs/SCORECARD.md) for per-scenario findings and [`ARC
 | `templates/AGENTS.agent.md`, `AGENTS.team.md`, `AGENTS.personal.md` | The three AGENTS.md profiles. |
 | `templates/hermes-agent.service.tmpl` | systemd unit template rendered by step 1. |
 | `templates/bind-home.conf.tmpl` | Optional drop-in for older units that fail with `226/NAMESPACE`. |
+| `docs/OFFLINE_KNOWLEDGE.md` | Optional supplement: offline Kiwix library (`zimi-mcp`) and local RAG (`knowledge-rag`). |
+| `templates/knowledge-rag.service.tmpl` | Optional supplement: systemd unit for the loopback `knowledge-rag` server. |
+| `templates/srv-knowledge.conf.tmpl` | Optional supplement: drop-in that mounts `/srv/knowledge` read-only inside the cage. |
 | `templates/gemma4_fixed.jinja` | Patched Gemma 4 chat template (HF #154 ordering fix). |
 | `patches/delegate-goal-tolerance.patch` | Optional Hermes source patch (not applied by default). |
 | `ARCHITECTURE_AND_DIVERGENCES.md` | Guardrails, upstream alignment, divergences, knobs, known upstream bugs. |

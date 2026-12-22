@@ -1,0 +1,8 @@
+# srv-knowledge.conf.tmpl — optional offline-knowledge supplement (docs/OFFLINE_KNOWLEDGE.md)
+# Install as /etc/systemd/system/@SERVICE_NAME@.service.d/srv-knowledge.conf
+# (@SERVICE_NAME@ is the caged Hermes unit from kit.env, default hermes-agent).
+# Allow the isolated cage (ProtectSystem=strict, ProtectHome=tmpfs) to read
+# the offline knowledge library and execute the zimi-mcp stdio server from it.
+# The leading "-" means the unit still starts if /srv/knowledge does not exist.
+[Service]
+ReadOnlyPaths=-/srv/knowledge
