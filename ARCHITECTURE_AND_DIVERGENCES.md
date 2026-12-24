@@ -106,6 +106,7 @@ Known limits, stated honestly:
 | `TERMINAL_TIMEOUT` | `180` | seconds | Terminal tool timeout |
 | `WEB_*_API_KEY` | empty | key or empty | Optional web provider keys written to the profile `.env`; empty = keyless ring |
 | `WEB_POSTURE` | `agent` | agent / team | Which AGENTS.md template is installed |
+| `SOUL_TEXT` | unset: `templates/SOUL.md` (`You are Gemma.  Proceed naturally.`) | one line, or empty to skip | Profile `SOUL.md` persona written by step 2 |
 | `SHARED_LOCK_FILE` | empty → `<operator home>/gemma/state/job.lock` | path | Shared single-slot lock checked/held by the smoke test |
 | `SMOKE_LIVE` | `yes` | yes/no | Run the two live model checks |
 | `SMOKE_TIMEOUT` | `300` | seconds | Per live request timeout |
@@ -140,7 +141,7 @@ Pin these versions in any release notes. The overnight opt2 round ran llama.cpp 
 
 | Component | Tested version | Required settings |
 |---|---|---|
-| llama.cpp | `v1.2.0-dev` **`b13559` (`6a72ead81`)**, built with CUDA 12.8 | `--chat-template-file gemma4_fixed.jinja`, `--temp 1.0`, `--top-p 0.95`, `--top-k 64`, `--repeat-penalty 1.0`, `--min-p 0`, `-ngl 999`, single-line `ExecStart` |
+| llama.cpp | `v1.2.0-dev` **`b13559` (`6a72ead81`)**, built with CUDA 12.8 | `--chat-template-file gemma4_fixed.jinja`, `--temp 1.0`, `--top-p 0.95`, `--top-k 64`, `--repeat-penalty 1.0`, `--min-p 0`, `--n-predict 32768`, `--reasoning-format deepseek`, `--batch-size 1152 --ubatch-size 1152` (vision), `-ngl 999`, single-line `ExecStart` |
 | Chat template | `templates/gemma4_fixed.jinja`, SHA-256 `920c1b5f035ef85cd73ce8c5e9824ce95302085f2df628637d824bc4d02fa54c` | Passed with `--chat-template-file`; overrides the GGUF's embedded template |
 | Hermes Agent | **`v1.0.8` (`a6a705983d77`)** | Pinned by `HERMES_COMMIT` |
 | Web search | keyless ring (default) | Optional `TAVILY_API_KEY` / `BRAVE_SEARCH_API_KEY` in the profile `.env`, set via `WEB_TAVILY_API_KEY` / `WEB_BRAVE_API_KEY` in `kit.env`, for fresher, deterministic results (not enabled during testing) |
@@ -150,10 +151,12 @@ Pin these versions in any release notes. The overnight opt2 round ran llama.cpp 
 **Reference `llama-server` command (single line):**
 
 ```
-llama-server -m <model>.gguf --mmproj <mmproj>.gguf -a gemma --host 127.0.0.1 --port 8080 -c 262144 -ngl 999 -fa on --cache-type-k q8_0 --cache-type-v q8_0 -np 1 --jinja --temp 1.0 --top-p 0.95 --top-k 64 --min-p 0 --repeat-penalty 1.0 --chat-template-file /path/to/templates/gemma4_fixed.jinja
+llama-server -m <model>.gguf --mmproj <mmproj>.gguf -a gemma --host 127.0.0.1 --port 8080 -c 262144 -ngl 999 -fa on --cache-type-k q8_0 --cache-type-v q8_0 --batch-size 1152 --ubatch-size 1152 -np 1 --jinja --reasoning-format deepseek --temp 1.0 --top-p 0.95 --top-k 64 --min-p 0 --repeat-penalty 1.0 --n-predict 32768 --chat-template-file /path/to/templates/gemma4_fixed.jinja
 ```
 
-(The reference host also sets GPU tensor split, batch sizes, threads, metrics and cache options for its own hardware; those are not portability requirements.)
+The three added flags come from the reference host's live serving command. `--batch-size 1152 --ubatch-size 1152`: on Dec 17, 2026 the smaller `--ubatch-size 1024` was found to cap the number of image tokens Gemma 4 can take per image, so keep the batch and ubatch at 1152 or above when using the vision projector (`--mmproj`). `--reasoning-format deepseek` returns the model's thinking separately in `message.reasoning_content` instead of inline in the reply. `--n-predict 32768` caps each generation at 32,768 tokens; it is the only hard stop for a generation that never stops on its own, so do not leave it unlimited. The flag order follows the reference host's single-line `ExecStart`.
+
+(The reference host also sets GPU tensor split, threads, metrics and prompt-cache options for its own hardware; those are not portability requirements. The batch sizes are listed above because of the vision finding, not for hardware reasons.)
 
 ## 7. Finalized AGENTS.md rules
 

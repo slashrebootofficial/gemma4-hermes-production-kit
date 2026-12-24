@@ -179,7 +179,7 @@ The `include` list is a read-only allowlist: the agent can search and read the d
 
 ### 7. Optional `AGENTS.md` hint
 
-If the model does not pick the right tool names on its own, append this one line to the profile's `AGENTS.md`:
+If the model does not pick the right tool names on its own, append this one line to the workspace `AGENTS.md` that Hermes loads from the session's working directory (`terminal.cwd` in the profile's `config.yaml`; for the caged profile, `<cage home>/workspace/AGENTS.md`). Do not add it only to a profile-level `AGENTS.md` under `~/.hermes/` or `profiles/<profile>/`: Hermes does not load that file as project context unless it is the working directory's `AGENTS.md` (or a symlink to it, as the kit sets up for the caged profile). For a personal or team profile, that means the `AGENTS.md` in the directory the service or session runs in.
 
 ```markdown
 - Offline knowledge: `mcp__zimi__search`, `mcp__zimi__read`, `mcp__zimi__read_section` (pass `section` as a string) search and read the offline Kiwix library; `mcp__knowledge_rag__search_knowledge` searches the local document library.

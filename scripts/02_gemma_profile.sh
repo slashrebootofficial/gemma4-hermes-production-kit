@@ -2,7 +2,8 @@
 # 02_gemma_profile.sh — portable Hermes profile setup + optimization pass 1 (opt1), baked in.
 # Derived from the verified Phase 2 user setup and the verified profile optimization script.
 # Run as root:   sudo bash scripts/02_gemma_profile.sh
-# Idempotent; backs up config.yaml, .env and AGENTS.md before changing them. Deletes nothing.
+# Idempotent; backs up config.yaml, .env, AGENTS.md and SOUL.md before changing them. Deletes nothing.
+# Also writes the profile SOUL.md (templates/SOUL.md) unless SOUL_TEXT is empty.
 # Never touches llama-server. Does not print secrets.
 set -euo pipefail
 
@@ -22,6 +23,11 @@ STAMP="$(date +%Y%m%d-%H%M%S)"
 HERMES_SRC="${CAGE_HOME}/.hermes/hermes-agent"
 CONFIG="${PROFILE_DIR}/config.yaml"
 BACKUP_DIR="${PROFILE_DIR}/backups"
+# Persona file (SOUL.md). Hermes reads it from the profile home, which for a named profile is
+# PROFILE_DIR. Default: templates/SOUL.md ("You are Gemma.  Proceed naturally."). SOUL_TEXT="" skips it.
+SOUL_FILE="${PROFILE_DIR}/SOUL.md"
+SOUL_TEMPLATE="${KIT_DIR}/templates/SOUL.md"
+SOUL_TEXT="${SOUL_TEXT-__KIT_DEFAULT__}"
 
 echo "=== [1/7] Directories ==="
 as_cage mkdir -p "${CAGE_HOME}/.hermes" "${PROFILE_DIR}" "${WORKSPACE}" "${CAGE_HOME}/.local/bin" "${BACKUP_DIR}"
@@ -67,7 +73,7 @@ VENV_PY="$(kit_find_yaml_python)" || { echo "ERROR: no Python interpreter with P
 echo "  Using Python with PyYAML: ${VENV_PY} ($("${VENV_PY}" -c 'import yaml; print("PyYAML " + yaml.__version__)'))"
 
 echo "=== [3/7] Backups ==="
-for f in "${CONFIG}" "${PROFILE_DIR}/.env" "${WORKSPACE}/AGENTS.md" "${PROFILE_DIR}/AGENTS.md"; do
+for f in "${CONFIG}" "${PROFILE_DIR}/.env" "${WORKSPACE}/AGENTS.md" "${PROFILE_DIR}/AGENTS.md" "${SOUL_FILE}"; do
   if [[ -f "${f}" ]]; then
     b="${BACKUP_DIR}/$(basename "$(dirname "${f}")")_$(basename "${f}").${STAMP}.pre_kit.bak"
     cp -p "${f}" "${b}"; chown "${CAGE_USER}:${CAGE_GROUP}" "${b}"
@@ -295,6 +301,29 @@ fi
 for f in "${WORKSPACE}/.hermes.md" "${WORKSPACE}/HERMES.md" "${WORKSPACE}/AGENTS.override.md"; do
   [[ -e "${f}" ]] && echo "  WARNING: ${f} exists and can shadow/override AGENTS.md; review it."
 done || true
+
+echo "=== [6b/7] SOUL.md (persona) ==="
+if [[ "${SOUL_TEXT}" == "" ]]; then
+  echo "  SOUL_TEXT is empty: leaving ${SOUL_FILE} unchanged."
+else
+  if [[ "${SOUL_TEXT}" == "__KIT_DEFAULT__" ]]; then
+    [[ -f "${SOUL_TEMPLATE}" ]] || { echo "ERROR: ${SOUL_TEMPLATE} missing" >&2; exit 1; }
+    cp "${SOUL_TEMPLATE}" "${WORK}/SOUL.md"
+  else
+    printf '%s\n' "${SOUL_TEXT}" > "${WORK}/SOUL.md"
+  fi
+  if [[ -f "${SOUL_FILE}" ]] && cmp -s "${SOUL_FILE}" "${WORK}/SOUL.md"; then
+    echo "  unchanged: ${SOUL_FILE}"
+  else
+    if [[ -f "${SOUL_FILE}" ]]; then
+      b="${BACKUP_DIR}/$(basename "$(dirname "${SOUL_FILE}")")_SOUL.md.${STAMP}.pre_kit.bak"
+      cp -p "${SOUL_FILE}" "${b}"; chown "${CAGE_USER}:${CAGE_GROUP}" "${b}"
+      echo "  backed up ${SOUL_FILE} -> ${b}"
+    fi
+    install -m 600 -o "${CAGE_USER}" -g "${CAGE_GROUP}" "${WORK}/SOUL.md" "${SOUL_FILE}"
+    echo "  installed ${SOUL_FILE}: $(head -n1 "${SOUL_FILE}")"
+  fi
+fi
 
 echo "=== [7/7] prompt-size, start service, health ==="
 as_cage "${HERMES_BIN}" -p "${PROFILE_NAME}" prompt-size --platform api_server 2>&1 | sed -E 's/^(.{200}).*/\1/' || echo "  (prompt-size failed; not fatal)"

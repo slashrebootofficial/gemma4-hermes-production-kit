@@ -35,11 +35,11 @@ This configuration is **built and tested on Athena-Class Model C**, a fine-tuned
 | Layer | Out of the box | This kit |
 |---|---|---|
 | **Model** | Gemma 4 31B-it | **Athena-Class Model C** (Gemma 4 31B fine-tune), Q8_0 GGUF |
-| **Serving** | `llama-server` with the template embedded in the GGUF and default samplers | `llama.cpp` `v1.2.0-dev` **`b13559`** (`6a72ead81`), `--chat-template-file gemma4_fixed.jinja`, `--temp 1.0`, `--top-p 0.95`, `--top-k 64`, `--repeat-penalty 1.0`, `--min-p 0`, `-ngl 999`, `-c 262144`, q8_0 KV cache, `-np 1` |
+| **Serving** | `llama-server` with the template embedded in the GGUF and default samplers | `llama.cpp` `v1.2.0-dev` **`b13559`** (`6a72ead81`), `--chat-template-file gemma4_fixed.jinja`, `--temp 1.0`, `--top-p 0.95`, `--top-k 64`, `--repeat-penalty 1.0`, `--min-p 0`, `--n-predict 32768`, `--reasoning-format deepseek`, `--batch-size 1152 --ubatch-size 1152`, `-ngl 999`, `-c 262144`, q8_0 KV cache, `-np 1` |
 | **Harness** | Hermes Agent with default tools and sessions keyed per request | Hermes Agent **`v1.0.8`** (`a6a705983d77`), pinned; clients send **`X-Hermes-Session-Id`** so every turn of a conversation stays in one session |
 | **Tools** | Default toolsets, including skills | `platform_toolsets.api_server`: `terminal file web vision memory todo session_search code_execution`; curated `tools.tool_search.defer` plus `delegate_task` and the browser tools; `himalaya` email skill disabled |
 | **Web** | Keyless ring by default | Keyless-first, with a live-URL verification rule; optional `TAVILY_API_KEY` / `BRAVE_SEARCH_API_KEY` knob for fresher, deterministic search |
-| **Instructions** | None | Minimal, targeted `AGENTS.md` profiles: `agent` (caged power user), `team` (chat-only), `personal` (operator's own chats) |
+| **Instructions** | None | `SOUL.md` persona `You are Gemma.  Proceed naturally.`; minimal, targeted `AGENTS.md` profiles: `agent` (caged power user), `team` (chat-only), `personal` (operator's own chats) |
 | **Isolation** | Agent runs as the operator's user | systemd cage: locked `gemma` user, cgroup caps, read-only data mounts, hidden archives, **no GPU device access inside the agent cage**, loopback-only API with a bearer key |
 
 ### Why `gemma4_fixed.jinja`
@@ -49,10 +49,12 @@ The Gemma 4 GGUF ships an embedded chat template (published 2026-07-09). In mult
 Reference `llama-server` command (single line; adjust GPU split and paths to your hardware):
 
 ```bash
-llama-server -m <model>.gguf --mmproj <mmproj>.gguf -a gemma --host 127.0.0.1 --port 8080 -c 262144 -ngl 999 -fa on --cache-type-k q8_0 --cache-type-v q8_0 -np 1 --jinja --temp 1.0 --top-p 0.95 --top-k 64 --min-p 0 --repeat-penalty 1.0 --chat-template-file /path/to/templates/gemma4_fixed.jinja
+llama-server -m <model>.gguf --mmproj <mmproj>.gguf -a gemma --host 127.0.0.1 --port 8080 -c 262144 -ngl 999 -fa on --cache-type-k q8_0 --cache-type-v q8_0 --batch-size 1152 --ubatch-size 1152 -np 1 --jinja --reasoning-format deepseek --temp 1.0 --top-p 0.95 --top-k 64 --min-p 0 --repeat-penalty 1.0 --n-predict 32768 --chat-template-file /path/to/templates/gemma4_fixed.jinja
 ```
 
-The kit scripts configure Hermes and the cage only; they never change `llama-server`. Set the llama.cpp version and template yourself.
+The three added flags come from the reference host's live serving command. `--batch-size 1152 --ubatch-size 1152`: on Dec 17, 2026 the smaller `--ubatch-size 1024` was found to cap the number of image tokens Gemma 4 can take per image, so keep the batch and ubatch at 1152 or above when using the vision projector (`--mmproj`). `--reasoning-format deepseek` returns the model's thinking separately in `message.reasoning_content` instead of inline in the reply. `--n-predict 32768` caps each generation at 32,768 tokens; it is the only hard stop for a generation that never stops on its own, so do not leave it unlimited. The flag order follows the reference host's single-line `ExecStart`.
+
+The kit scripts configure Hermes and the cage only; they never change `llama-server`. Set the llama.cpp version, template and the flags above yourself.
 
 ---
 
@@ -127,6 +129,16 @@ Set `SMOKE_LIVE="no"` to skip steps 7 and 8.
 
 ---
 
+## Persona (`SOUL.md`)
+
+Hermes reads the persona from `SOUL.md` in the profile's home (`~/.hermes/profiles/<profile>/SOUL.md` for a named profile). A fresh Hermes install seeds the stock persona ("You are Hermes Agent, built by Nous Research. ..."), which names the harness rather than the model. Step 2 writes `templates/SOUL.md` there, so the agent is introduced as Gemma:
+
+```
+You are Gemma.  Proceed naturally.
+```
+
+(Two spaces after the first period, as on the reference host.) An existing `SOUL.md` is backed up to the profile's `backups/` directory first. To use a different persona set `SOUL_TEXT` in `kit.env`; set `SOUL_TEXT=""` to leave `SOUL.md` as it is. If you adapt the kit to another model, change `templates/SOUL.md`.
+
 ## Profiles
 
 | Profile | File | Use |
@@ -177,10 +189,11 @@ See [`docs/SCORECARD.md`](docs/SCORECARD.md) for per-scenario findings and [`ARC
 | `README.md` | This document. |
 | `kit.env.example` | Every configurable knob, with defaults (copy to `kit.env`). |
 | `scripts/01_host_cage.sh` | Host and cage: quota, user, API key, systemd unit, slice limits. |
-| `scripts/02_gemma_profile.sh` | Pinned Hermes install, profile config, `.env`, AGENTS.md, service start. |
+| `scripts/02_gemma_profile.sh` | Pinned Hermes install, profile config, `.env`, AGENTS.md, SOUL.md, service start. |
 | `scripts/03_smoke_test.sh` | Five-minute smoke test. |
 | `scripts/lib_common.sh` | Shared helpers. |
 | `templates/AGENTS.agent.md`, `AGENTS.team.md`, `AGENTS.personal.md` | The three AGENTS.md profiles. |
+| `templates/SOUL.md` | Persona file written to the profile's `SOUL.md` by step 2: `You are Gemma.  Proceed naturally.` |
 | `templates/hermes-agent.service.tmpl` | systemd unit template rendered by step 1. |
 | `templates/bind-home.conf.tmpl` | Optional drop-in for older units that fail with `226/NAMESPACE`. |
 | `docs/OFFLINE_KNOWLEDGE.md` | Optional supplement: offline Kiwix library (`zimi-mcp`) and local RAG (`knowledge-rag`). |
@@ -198,7 +211,7 @@ See [`docs/SCORECARD.md`](docs/SCORECARD.md) for per-scenario findings and [`ARC
 ## Rollback notes
 
 - Step 1 records its `/etc/fstab` backup path in `/root/gemma_kit_fstab.bak.path`; unit and slice backups are kept next to the originals with a `.bak.<timestamp>` suffix.
-- Step 2 keeps timestamped backups of `config.yaml`, `.env` and both `AGENTS.md` files in the profile's `backups/` directory.
+- Step 2 keeps timestamped backups of `config.yaml`, `.env`, both `AGENTS.md` files and `SOUL.md` in the profile's `backups/` directory.
 - The cage user and its home directory are never removed by these scripts.
 
 ## Optional local patch (`patches/delegate-goal-tolerance.patch`)
